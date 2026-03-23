@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Summa: Gold Edition</title>
+    <style>
+        :root { --win: #00f2ff; --p: #ff007f; --s: #7f00ff; --bg: #000; }
+        body { 
+            margin: 0; font-family: 'Segoe UI', sans-serif; 
+            background: radial-gradient(circle at 50% 50%, #0a0a2e 0%, #000 100%);
+            color: white; display: flex; justify-content: center; align-items: center; 
+            height: 100vh; overflow-y: auto; padding: 10px 0;
+        }
+        #game-layout { display: flex; flex-direction: column; gap: 12px; width: 90%; max-width: 380px; z-index: 10; }
+        .module-box { 
+            background: rgba(10, 10, 15, 0.95); border: 2px solid var(--win); 
+            border-radius: 25px; padding: 18px; text-align: center;
+            box-shadow: 0 0 20px rgba(0, 242, 255, 0.3);
+        }
+        .status-badge { font-size: 0.6rem; font-weight: bold; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--win); color: var(--win); text-transform: uppercase; }
+        .screen { display: none; flex-direction: column; gap: 12px; width: 100%; }
+        .active { display: flex !important; animation: fadeIn 0.4s ease; }
+        .main-title { font-size: 3rem; font-weight: 900; margin: 0; text-shadow: 0 0 15px var(--win); letter-spacing: 2px; }
+        .mode-card { cursor: pointer; transition: 0.2s; background: rgba(0, 242, 255, 0.02); }
+        .mode-card:hover { transform: scale(1.03); background: rgba(0, 242, 255, 0.1); box-shadow: 0 0 25px var(--win); }
+        .btn-opt { background: rgba(255,255,255,0.05); color: white; border: 1px solid var(--win); padding: 12px; width: 100%; margin-bottom: 8px; border-radius: 15px; cursor: pointer; font-size: 0.9rem; }
+        input { width: 100%; padding: 12px; font-size: 2.2rem; border-radius: 15px; border: 2px solid var(--win); background: rgba(0,0,0,0.6); color: var(--win); text-align: center; outline: none; font-weight: bold; }
+        .play-btn { background: linear-gradient(135deg, var(--win), var(--s)); color: #000; padding: 16px; border-radius: 50px; font-size: 1.2rem; font-weight: bold; border: none; cursor: pointer; box-shadow: 0 5px 15px rgba(0,242,255,0.4); }
+        .timer-w { width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 10px; margin-top: 15px; overflow: hidden; }
+        #t-bar { height: 100%; width: 100%; background: var(--win); }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div id="game-layout">
+        <div id="s-start" class="screen active">
+            <div class="module-box">
+                <h1 class="main-title">SUMMA</h1>
+                <p style="color: var(--p); font-weight: bold; font-size: 0.7rem;">40 RETOS + SONIDO</p>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="module-box mode-card" onclick="setMode('zen')"><h3>🧘 ZEN</h3></div>
+                <div class="module-box mode-card" onclick="setMode('normal')"><h3>⭐ NORMAL</h3></div>
+                <div class="module-box mode-card" onclick="setMode('blitz')"><h3>⚡ BLITZ</h3></div>
+                <div class="module-box mode-card" onclick="setMode('survive')"><h3>💀 SURVIVE</h3></div>
+            </div>
+        </div>
+
+        <div id="s-game" class="screen">
+            <div class="module-box" style="padding: 10px 15px; display: flex; justify-content: space-around; align-items: center;">
+                <span class="status-badge" id="badge-mode">MODO</span>
+                <span class="status-badge" id="badge-cp" style="border-color: var(--p); color: var(--p);">CP: 1</span>
+                <span id="lives-ui">❤️❤️❤️</span>
+            </div>
+            <div class="module-box">
+                <div id="math-ui">
+                    <div id="math-q" style="font-size: 3rem; font-weight: 900; margin-bottom: 10px;">--</div>
+                    <input type="number" id="ans-input" placeholder="?" inputmode="numeric">
+                </div>
+                <div id="trivia-ui" style="display: none;">
+                    <p id="q-text" style="font-size: 1rem; font-weight: bold; margin-bottom: 15px; min-height: 45px;"></p>
+                    <div id="opts">
+                        <button class="btn-opt" onclick="checkTrivia(0)" id="opt-0"></button>
+                        <button class="btn-opt" onclick="checkTrivia(1)" id="opt-1"></button>
+                        <button class="btn-opt" onclick="checkTrivia(2)" id="opt-2"></button>
+                    </div>
+                </div>
+                <div class="timer-w" id="timer-container"><div id="t-bar"></div></div>
+            </div>
+            <button class="play-btn" id="send-btn" onclick="checkMath()">ENVIAR</button>
+            <div style="text-align: center; font-size: 0.8rem; color: var(--win); font-weight: bold;">NIVEL <span id="cur-lvl">1</span></div>
+        </div>
+
+        <div id="s-over" class="screen">
+            <div class="module-box">
+                <h1 style="color: var(--p); font-size: 2.5rem; margin:0;">GAME OVER</h1>
+                <p>Nivel: <b id="final-lvl" style="color:var(--win)"></b></p>
+            </div>
+            <button class="play-btn" onclick="location.reload()">REINTENTAR</button>
+        </div>
+    </div>
+
+<script>
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    function playSnd(t) {
+        if (ctx.state === 'suspended') ctx.resume();
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        if(t==='w'){ o.type='sine'; o.frequency.setValueAtTime(600,ctx.currentTime); o.frequency.exponentialRampToValueAtTime(1200,ctx.currentTime+0.1); g.gain.setValueAtTime(0.2,ctx.currentTime); g.gain.linearRampToValueAtTime(0,ctx.currentTime+0.2); o.start(); o.stop(ctx.currentTime+0.2); }
+        if(t==='l'){ o.type='sawtooth'; o.frequency.setValueAtTime(120,ctx.currentTime); o.frequency.exponentialRampToValueAtTime(40,ctx.currentTime+0.3); g.gain.setValueAtTime(0.2,ctx.currentTime); g.gain.linearRampToValueAtTime(0,ctx.currentTime+0.3); o.start(); o.stop(ctx.currentTime+0.3); }
+        if(t==='c'){ o.type='triangle'; o.frequency.setValueAtTime(800,ctx.currentTime); g.gain.setValueAtTime(0.1,ctx.currentTime); g.gain.linearRampToValueAtTime(0,ctx.currentTime+0.05); o.start(); o.stop(ctx.currentTime+0.05); }
+    }
+
+    let level = 1, lives = 3, currentAns = 0, timeLeft = 100, timerInterval, gameMode = 'normal', checkpoint = 1;
+
+    const triviaData = [
+        { q: "¿7 x 8?", o: ["54", "56", "64"], a: 1 },
+        { q: "¿Lados del Pentágono?", o: ["5", "6", "8"], a: 0 },
+        { q: "¿Valor de Pi?", o: ["3.14", "3.16", "3.41"], a: 0 },
+        { q: "¿Raíz de 144?", o: ["10", "12", "14"], a: 1 },
+        { q: "¿Número romano X?", o: ["5", "10", "50"], a: 1 },
+        { q: "¿100 ÷ 4?", o: ["20", "25", "40"], a: 1 },
+        { q: "¿Ángulo de 180°?", o: ["Llano", "Recto", "Agudo"], a: 0 },
+        { q: "¿2 + 2 x 2?", o: ["6", "8", "4"], a: 0 },
+        { q: "¿Lados de un Hexágono?", o: ["6", "7", "8"], a: 0 },
+        { q: "¿Mitad de 150?", o: ["50", "75", "85"], a: 1 },
+        { q: "¿3 al cubo (3³)?", o: ["9", "18", "27"], a: 2 },
+        { q: "¿Polígono de 8 lados?", o: ["Octágono", "Heptágono", "Decágono"], a: 0 },
+        { q: "¿Número primo menor?", o: ["1", "2", "3"], a: 1 },
+        { q: "¿Lados de un Cubo?", o: ["4", "6", "12"], a: 1 },
+        { q: "¿Cm en un metro?", o: ["10", "100", "1000"], a: 1 },
+        { q: "¿Doble de 24?", o: ["46", "48", "50"], a: 1 },
+        { q: "¿0 x 500?", o: ["0", "500", "1"], a: 0 },
+        { q: "¿Raíz de 25?", o: ["4", "5", "6"], a: 1 },
+        { q: "¿Minutos en una hora?", o: ["30", "60", "100"], a: 1 },
+        { q: "¿Triple de 10?", o: ["20", "30", "40"], a: 1 },
+        { q: "¿Lados de un rombo?", o: ["3", "4", "5"], a: 1 },
+        { q: "¿50% de 200?", o: ["50", "100", "150"], a: 1 },
+        { q: "¿Qué es una esfera?", o: ["Plana", "3D", "Un punto"], a: 1 },
+        { q: "¿Signo multiplicación?", o: ["+", "-", "x"], a: 2 },
+        { q: "¿Número romano L?", o: ["50", "100", "500"], a: 0 },
+        { q: "¿15 + 15?", o: ["25", "30", "35"], a: 1 },
+        { q: "¿Vértices en triángulo?", o: ["2", "3", "4"], a: 1 },
+        { q: "¿Lados Heptágono?", o: ["6", "7", "8"], a: 1 },
+        { q: "¿12 ÷ 3?", o: ["3", "4", "5"], a: 1 },
+        { q: "¿9 x 9?", o: ["72", "81", "90"], a: 1 },
+        { q: "¿Suma de ángulos de un triángulo?", o: ["90°", "180°", "360°"], a: 1 },
+        { q: "¿Número romano V?", o: ["1", "5", "10"], a: 1 },
+        { q: "¿Cuántos meses tienen 28 días?", o: ["1", "Todos", "Ninguno"], a: 1 },
+        { q: "¿Qué pesa más, 1kg de hierro o 1kg de paja?", o: ["Hierro", "Paja", "Igual"], a: 2 },
+        { q: "¿7 x 7?", o: ["48", "49", "50"], a: 1 },
+        { q: "¿Mitad de la mitad de 100?", o: ["50", "25", "10"], a: 1 },
+        { q: "¿Lados de un dodecágono?", o: ["10", "12", "14"], a: 1 },
+        { q: "¿Cómo se llama el resultado de multiplicar?", o: ["Suma", "Producto", "Cociente"], a: 1 },
+        { q: "¿Cuál es el sucesor de -1?", o: ["-2", "0", "1"], a: 1 },
+        { q: "¿10 al cuadrado?", o: ["20", "100", "1000"], a: 1 }
+    ];
+
+    function showScreen(id) { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById('s-' + id).classList.add('active'); }
+
+    function setMode(mode) {
+        playSnd('c'); gameMode = mode;
+        checkpoint = parseInt(localStorage.getItem('summa_cp')) || 1;
+        level = checkpoint; lives = (mode === 'survive') ? 1 : 3;
+        document.getElementById('badge-mode').innerText = mode.toUpperCase();
+        document.getElementById('badge-cp').innerText = "CP: " + checkpoint;
+        document.getElementById('timer-container').style.opacity = (mode === 'zen') ? '0' : '1';
+        updateUI(); showScreen('game'); next();
+    }
+
+    function next() {
+        clearInterval(timerInterval); timeLeft = 100;
+        document.getElementById('cur-lvl').innerText = level;
+        if (level % 10 === 0 && level > checkpoint) { checkpoint = level; localStorage.setItem('summa_cp', checkpoint); document.getElementById('badge-cp').innerText = "CP: " + checkpoint; }
+        
+        if(level % 2 !== 0) {
+            document.getElementById('math-ui').style.display = 'block'; document.getElementById('send-btn').style.display = 'block'; document.getElementById('trivia-ui').style.display = 'none';
+            generateMath();
+        } else {
+            document.getElementById('math-ui').style.display = 'none'; document.getElementById('send-btn').style.display = 'none'; document.getElementById('trivia-ui').style.display = 'block';
+            let d = triviaData[Math.floor(Math.random()*triviaData.length)];
+            document.getElementById('q-text').innerText = d.q;
+            for(let i=0; i<3; i++) document.getElementById('opt-'+i).innerText = d.o[i];
+            currentAns = d.a;
+        }
+        if(gameMode !== 'zen') startTimer();
+    }
+
+    function generateMath() {
+        let a, b, c, txt;
+        if (level < 20) { a=rand(20); b=rand(20); currentAns=a+b; txt=`${a} + ${b}`; }
+        else if (level < 40) { a=rand(15); b=rand(12); currentAns=a*b; txt=`${a} × ${b}`; }
+        else { a=rand(20); b=rand(5); c=rand(10); currentAns = a + (b * c); txt = `${a} + ${b} × ${c}`; }
+        document.getElementById('math-q').innerText = txt;
+        document.getElementById('ans-input').value = "";
+        setTimeout(() => document.getElementById('ans-input').focus(), 100);
+    }
+
+    function startTimer() {
+        let speed = (gameMode === 'blitz') ? 2.0 : 1.1; 
+        if (gameMode !== 'normal') speed += (level * 0.02);
+        timerInterval = setInterval(() => { timeLeft -= speed; document.getElementById('t-bar').style.width = timeLeft + "%"; if(timeLeft <= 0) lose(); }, 100);
+    }
+
+    function checkMath() { if(parseInt(document.getElementById('ans-input').value) === currentAns) win(); else lose(); }
+    function checkTrivia(i) { if(i === currentAns) win(); else lose(); }
+
+    function win() { playSnd('w'); level++; next(); }
+    function lose() {
+        playSnd('l'); lives--; updateUI();
+        if(lives <= 0) { clearInterval(timerInterval); document.getElementById('final-lvl').innerText = level; showScreen('over'); } else next();
+    }
+
+    function updateUI() { let s = ""; for(let i=0; i<3; i++) s += (i < lives) ? "❤️" : "🖤"; document.getElementById('lives-ui').innerText = s; }
+    function rand(n) { return Math.floor(Math.random() * n) + 1; }
+    document.getElementById('ans-input').onkeyup = (e) => { if(e.key==='Enter') checkMath(); };
+</script>
+</body>
+</html>
